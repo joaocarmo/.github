@@ -1,0 +1,11 @@
+[
+  { "name": ".github" },
+  { "name": "vcard-creator" },
+  { "name": "i18n-postal-address" },
+  { "name": "react-smart-data-table" },
+  { "name": "i18n-postal-address-playground" },
+  { "name": "mtg-mcp-server", "repository": { "has_issues": true } },
+  { "name": "anti-ai-tunes", "codeqlLanguages": ["actions"] },
+  { "name": "sbx-template-cc", "updater": "renovate" },
+  { "name": "sbx-kits-contrib", "mergeSettingsOnly": true }
+]
