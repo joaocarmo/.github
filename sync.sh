@@ -44,7 +44,9 @@ normalize_ruleset() {
        rules: (.rules | map({(.type): (.parameters // true)}) | add)}
       | if .rules.required_status_checks
         then .rules.required_status_checks.required_status_checks |= sort_by(.context)
-        else . end'
+        else . end
+      # In a fork, GitHub adds this default to the update rule.
+      | if .rules.update == {update_allows_fetch_and_merge: false} then .rules.update = true else . end'
 }
 
 # Prints a line for each Dependabot value that must be the same in every repository.
@@ -261,6 +263,10 @@ self_test() {
     "$(diff_json "$(normalize_ruleset <policy.json)" "$(jq '.enforcement = "disabled"' policy.json | normalize_ruleset)")"
   expect 'the standard rulesets are expected' '' \
     "$(others '[{"id":1,"name":"main"},{"id":2,"name":"release-tags"}]' "${RULESETS[@]}")"
+  expect 'the default a fork adds to the update rule passes' '' \
+    "$(diff_json "$(normalize_ruleset <ruleset-tags.json)" "$(jq '(.rules[] | select(.type == "update")).parameters = {update_allows_fetch_and_merge: false}' ruleset-tags.json | normalize_ruleset)")"
+  expect 'an update rule that allows fork syncs differs' 'rules.update: expected true, found {"update_allows_fetch_and_merge":true}' \
+    "$(diff_json "$(normalize_ruleset <ruleset-tags.json)" "$(jq '(.rules[] | select(.type == "update")).parameters = {update_allows_fetch_and_merge: true}' ruleset-tags.json | normalize_ruleset)")"
   expect 'another ruleset shows' '2 old' \
     "$(others '[{"id":1,"name":"main"},{"id":2,"name":"old"}]' "${RULESETS[@]}")"
 
