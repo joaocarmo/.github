@@ -20,10 +20,14 @@ A repository with its own `ISSUE_TEMPLATE` folder uses none of the default issue
 | [settings.json](settings.json) | Merging, security features, GitHub Actions and CodeQL |
 | [labels.json](labels.json) | The labels for issues and PRs. A repository can have more |
 | [ruleset.json](ruleset.json) | The rules for the default branch. Nobody can bypass them |
+| [ruleset-tags.json](ruleset-tags.json) | Nobody can move or delete a `v*` tag |
+| [policy.json](policy.json) | GitHub runs a workflow only if `actions.lock` covers its actions |
 | [.editorconfig](.editorconfig) | The same file in every repository |
 | [dependabot-auto-merge.yml](.github/workflows/dependabot-auto-merge.yml) | The same workflow in every repository that uses Dependabot |
 
 Every `dependabot.yml` also has a weekly schedule, a 7-day cooldown, me as the assignee and an entry for `github-actions`. Groups and ignored packages can differ.
+
+The JavaScript repositories use the same pnpm version in `packageManager`. Dependabot does not update that field.
 
 ## Use the script
 
@@ -33,12 +37,14 @@ Every `dependabot.yml` also has a weekly schedule, a 7-day cooldown, me as the a
 ./sync.sh check                    # print every difference, change nothing
 ./sync.sh check vcard-creator      # the same, for 1 repository
 ./sync.sh settings vcard-creator   # apply settings.json and labels.json
-./sync.sh protect vcard-creator    # turn on CodeQL and apply ruleset.json
+./sync.sh protect vcard-creator    # turn on CodeQL, apply the rulesets and the policy
 ```
 
 The script never changes files in another repository. Fix those with a PR there.
 
-Before you run `protect`, make sure that the repository's CI reports the checks `check` and `lockfile`. The ruleset requires both, so without them no PR can merge.
+Before you run `protect`, make sure that the repository's CI reports the checks `check` and `lockfile`. The ruleset requires both, so without them no PR can merge. Also run `gh actions-lock` there first, because the policy blocks every workflow that `actions.lock` does not cover.
+
+`protect` deletes any other ruleset or Actions policy in the repository.
 
 ## Add a repository
 
