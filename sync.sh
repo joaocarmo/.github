@@ -84,6 +84,7 @@ diff_repository() {
   if merge_settings_only "$entry"; then return; fi
 
   diff_json "$(setting actions)" "$(gh api "$api/actions/permissions")" | sed 's/^/actions /'
+  diff_json "$(setting forks)" "$(gh api "$api/actions/permissions/fork-pr-contributor-approval")" | sed 's/^/forks /'
   diff_json "$(setting workflow)" "$(gh api "$api/actions/permissions/workflow")" | sed 's/^/actions /'
   diff_json "$(setting codeql)" "$(gh api "$api/code-scanning/default-setup")" | sed 's/^/codeql /'
   for feature in automated-security-fixes private-vulnerability-reporting immutable-releases; do
@@ -129,6 +130,7 @@ settings() {
     wanted_repository "$entry" | gh api -X PATCH "$api" --input - >/dev/null
     if ! merge_settings_only "$entry"; then
       setting actions | gh api -X PUT "$api/actions/permissions" --input -
+      setting forks | gh api -X PUT "$api/actions/permissions/fork-pr-contributor-approval" --input -
       setting workflow | gh api -X PUT "$api/actions/permissions/workflow" --input -
       # Security updates depend on the alerts, so the alerts come first.
       for feature in vulnerability-alerts automated-security-fixes private-vulnerability-reporting immutable-releases; do
