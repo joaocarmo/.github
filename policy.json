@@ -1,0 +1,9 @@
+{
+  "name": "require-lockfile",
+  "target": "actions",
+  "enforcement": "active",
+  "conditions": {
+    "workflow_path": { "include": ["~ALL"], "exclude": [] }
+  },
+  "rules": [{ "type": "require_lockfile" }]
+}
