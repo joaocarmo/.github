@@ -18,11 +18,12 @@ A repository with its own `ISSUE_TEMPLATE` folder uses none of the default issue
 |---|---|
 | [repos.json](repos.json) | The repositories, and where one departs from the standard |
 | [settings.json](settings.json) | Merging, security features, GitHub Actions and CodeQL |
+| [labels.json](labels.json) | The labels for issues and PRs. A repository can have more |
 | [ruleset.json](ruleset.json) | The rules for the default branch. Nobody can bypass them |
 | [.editorconfig](.editorconfig) | The same file in every repository |
 | [dependabot-auto-merge.yml](.github/workflows/dependabot-auto-merge.yml) | The same workflow in every repository that uses Dependabot |
 
-Every `dependabot.yml` also has a weekly schedule, a 7-day cooldown and an entry for `github-actions`. Groups and ignored packages can differ.
+Every `dependabot.yml` also has a weekly schedule, a 7-day cooldown, me as the assignee and an entry for `github-actions`. Groups and ignored packages can differ.
 
 ## Use the script
 
@@ -31,7 +32,7 @@ Every `dependabot.yml` also has a weekly schedule, a 7-day cooldown and an entry
 ```sh
 ./sync.sh check                    # print every difference, change nothing
 ./sync.sh check vcard-creator      # the same, for 1 repository
-./sync.sh settings vcard-creator   # apply settings.json
+./sync.sh settings vcard-creator   # apply settings.json and labels.json
 ./sync.sh protect vcard-creator    # turn on CodeQL and apply ruleset.json
 ```
 
