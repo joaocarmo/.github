@@ -12,7 +12,7 @@ usage() {
   cat >&2 <<'USAGE'
 Usage:
   ./sync.sh check [repository]     Print every difference. Changes nothing. Exits 1 if there are any.
-  ./sync.sh settings [repository]  Apply the repository settings.
+  ./sync.sh settings [repository]  Apply the repository settings and labels. Deletes no label.
   ./sync.sh protect <repository>   Turn on CodeQL and make ruleset.json the only ruleset.
                                    Open PRs must already report the required checks.
   ./sync.sh self-test              Test the comparison. Needs no network.
@@ -50,8 +50,12 @@ diff_dependabot() {
   ecosystems=$(grep -c 'package-ecosystem:' <<<"$text" || true)
   [[ $(grep -cE "interval: ['\"]?weekly" <<<"$text" || true) == "$ecosystems" ]] || echo 'every ecosystem must be weekly'
   [[ $(grep -cE 'default-days: 7$' <<<"$text" || true) == "$ecosystems" ]] || echo 'every ecosystem needs a 7-day cooldown'
+  [[ $(grep -cE "assignees: \[['\"]?${OWNER}['\"]?\]" <<<"$text" || true) == "$ecosystems" ]] || echo "every ecosystem must assign $OWNER"
   grep -qE "package-ecosystem: ['\"]?github-actions" <<<"$text" || echo 'github-actions is missing'
 }
+
+# Turns the labels from the API into the shape of labels.json.
+normalize_labels() { jq -c 'map({(.name): {color, description}}) | add // {}'; }
 
 entry() { jq -ce --arg name "$1" '.[] | select(.name == $name)' repos.json; }
 
@@ -99,6 +103,8 @@ diff_repository() {
     echo "rulesets: expected 1, found $(wc -w <<<"$ids" | tr -d ' ')"
   fi
 
+  diff_json "$(<labels.json)" "$(gh api --paginate "$api/labels?per_page=100" | jq -s add | normalize_labels)" | sed 's/^/label /'
+
   [[ $(file "$name" .editorconfig) == "$(<.editorconfig)" ]] || echo '.editorconfig differs'
   if [[ $(jq -r '.updater // "dependabot"' <<<"$entry") == dependabot ]]; then
     [[ $(file "$name" "$AUTO_MERGE") == "$(<"$AUTO_MERGE")" ]] || echo "$AUTO_MERGE differs"
@@ -122,7 +128,7 @@ check() {
 }
 
 settings() {
-  local name names entry api feature
+  local name names entry api feature label color description
   names=$(names "${1:-}")
   for name in $names; do
     entry=$(entry "$name")
@@ -136,6 +142,10 @@ settings() {
       for feature in vulnerability-alerts automated-security-fixes private-vulnerability-reporting immutable-releases; do
         gh api -X PUT "$api/$feature" >/dev/null
       done
+      jq -r 'to_entries[] | [.key, .value.color, .value.description] | @tsv' labels.json |
+        while IFS=$'\t' read -r label color description; do
+          gh label create "$label" --color "$color" --description "$description" --force --repo "$OWNER/$name"
+        done
     fi
     echo "$name: settings applied"
   done
@@ -174,8 +184,8 @@ expect() {
 }
 
 self_test() {
-  local ruleset good
-  jq empty repos.json settings.json
+  local ruleset good labels
+  jq empty repos.json settings.json labels.json
   expect 'equal values pass' '' "$(diff_json '{"a":{"b":false}}' '{"a":{"b":false},"c":1}')"
   expect 'false is compared' 'a: expected false, found true' "$(diff_json '{"a":false}' '{"a":true}')"
   expect 'a missing key differs' 'a.b: expected true, found null' "$(diff_json '{"a":{"b":true}}' '{}')"
@@ -194,7 +204,17 @@ self_test() {
   expect 'the Dependabot config passes' '' "$(diff_dependabot "$good")"
   expect 'another cooldown fails' 'every ecosystem needs a 7-day cooldown' \
     "$(diff_dependabot "${good/default-days: 7/default-days: 70}")"
+  expect 'a missing assignee fails' "every ecosystem must assign $OWNER" \
+    "$(diff_dependabot "$(grep -v assignees <<<"$good")")"
   expect 'a missing file fails' 'github-actions is missing' "$(diff_dependabot '')"
+
+  labels=$(jq -c 'to_entries | map({name: .key} + .value)' labels.json)
+  expect 'an extra label passes' '' \
+    "$(diff_json "$(<labels.json)" "$(jq '. + [{name: "extra"}]' <<<"$labels" | normalize_labels)")"
+  expect 'another label color differs' 'bug.color: expected "d73a4a", found "000000"' \
+    "$(diff_json "$(<labels.json)" "$(jq 'map(if .name == "bug" then .color = "000000" else . end)' <<<"$labels" | normalize_labels)")"
+  expect 'a missing label differs' 'bug.color: expected "d73a4a", found null' \
+    "$(diff_json "$(<labels.json)" "$(jq 'map(select(.name != "bug"))' <<<"$labels" | normalize_labels)" | grep color)"
 
   expect 'an entry can take merge settings only' null \
     "$(wanted_repository '{"mergeSettingsOnly":true}' | jq -c .security_and_analysis)"
